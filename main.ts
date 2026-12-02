@@ -51,10 +51,15 @@ function devOrders(state: BarsState, minute: number): (BuyInput | SellInput)[] {
   if (o === undefined) return [];
   const held = state.positions.get(SYMBOL);
   if (o[1] === 'sell') {
+    // Sell the whole position as the harness reports it, so integer fill
+    // rounding in earlier buys can never leave a dust remainder behind.
     if (held === undefined || held.qty === 0n) return [];
     return [{ side: 'sell', symbol: SYMBOL, qty: held.qty, max_slippage_bps: 10000 }];
   }
   if (held !== undefined && held.qty > 0n) return [];
+  // Clamp the scheduled size to the cash actually held: the schedule was
+  // computed in floats, the harness books in integers, and the clamp keeps
+  // every scheduled buy fillable even if the two drift by a few micro-USDC.
   const want = BigInt(o[2]) * QUOTE_UNITS;
   const spend = want < state.cash ? want : state.cash;
   if (spend < MIN_BUY_UNITS) return [];
